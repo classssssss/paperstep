@@ -1,0 +1,42 @@
+{% extends 'base.html' %}{% block content %}
+<header><div><div class="eyebrow">YOUR RESEARCH, ONE PAPER AT A TIME</div><h1>把阅读，变成积累。</h1><p class="muted">理解眼前的段落，连接已经读过的内容，留下自己的思考。</p></div><button onclick="document.getElementById('import-dialog').showModal()">＋ 导入文献</button></header>
+<section class="stats"><div><strong>{{ stats[0] }}</strong><span>已收藏文献</span></div><div><strong>{{ stats[1] }}</strong><span>知识记录</span></div><div><strong>{{ stats[2] }}</strong><span>待解决疑问</span></div><div class="stat-tip">每一次理解，<br>都有迹可循。</div></section>
+<div class="section-heading"><h2>我的文献</h2><a href="/export">导出全部笔记 ↗</a></div>
+<form class="filters"><input name="q" value="{{ q }}" placeholder="搜索标题、作者、主题标签" aria-label="搜索文献"><select name="status" aria-label="阅读状态">{% for s in ['','未开始','阅读中','已读完'] %}<option value="{{ s }}" {{ 'selected' if status==s }}>{{ s or '全部阅读状态' }}</option>{% endfor %}</select><button class="secondary">查找</button></form>
+<div class="paper-grid">
+{% for p in papers %}
+<article class="paper-card">
+  <div class="card-top">
+    <span class="badge">{{ p.status }}</span>
+    <small>{{ p.year or '年份待补充' }}</small>
+    <button type="button" class="quiet danger" aria-haspopup="dialog" aria-label="删除文献《{{ p.title }}》"
+            onclick="document.getElementById('delete-paper-{{ p.id }}').showModal()">删除文献</button>
+  </div>
+  <h3><a href="{{ url_for('reader',pid=p.id) }}">{{ p.title }}</a></h3>
+  <p class="muted">{{ p.authors or '添加作者与标签，便于日后查找' }}</p>
+  <div class="tags">{{ p.tags or '未设置标签' }}</div>
+  <div class="progress"><i style="width:{{ (p.done/p.total*100)|int if p.total else 0 }}%"></i></div>
+  <div class="card-bottom">
+    <small>已读 {{ p.done }} / {{ p.total }} 段 · {{ p.note_count }} 条记录</small>
+    <a href="{{ url_for('reader',pid=p.id) }}">继续阅读 →</a>
+  </div>
+  <dialog id="delete-paper-{{ p.id }}" class="delete-paper" aria-labelledby="delete-title-{{ p.id }}">
+    <form method="post" action="{{ url_for('delete_paper', pid=p.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="digest" value="{{ p.digest }}">
+      <input type="hidden" name="q" value="{{ q }}">
+      <input type="hidden" name="status" value="{{ status }}">
+      <h2 id="delete-title-{{ p.id }}">确定删除《{{ p.title }}》吗？</h2>
+      <p>将永久删除这篇文献的原文片段、阅读进度、{{ p.note_count }} 条知识记录和 AI 历史。<strong>此操作无法撤销。</strong></p>
+      {% if p.filename %}<p>项目中的 PDF 副本也会删除，电脑上导入前的原文件会保留。</p>{% endif %}
+      {% if p.note_count %}<p><a href="{{ url_for('export', paper=p.id) }}">先导出这篇文献的笔记 ↗</a></p>{% endif %}
+      <div class="delete-actions">
+        <button type="button" class="secondary" autofocus onclick="this.closest('dialog').close()">取消</button>
+        <button type="submit" class="confirm-delete">确认删除</button>
+      </div>
+    </form>
+  </dialog>
+</article>
+{% else %}<section class="empty"><div class="empty-icon">▤</div><h2>你的第一篇论文，从这里开始</h2><p>导入文本型 PDF，或粘贴一段英文材料。<br>论文和笔记保存在本地，随时可以继续阅读。</p><button onclick="document.getElementById('import-dialog').showModal()">导入第一篇文献</button></section>{% endfor %}</div>
+<dialog id="import-dialog"><form method="post" action="/import" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}"><div class="section-heading"><h2>导入文献</h2><button type="button" class="quiet" onclick="this.closest('dialog').close()">关闭</button></div><label>论文标题（可留空自动读取）<input name="title" maxlength="500"></label><label>选择 PDF<input type="file" name="pdf" accept=".pdf,application/pdf"></label><p class="hint">支持 25 MB、200 页以内的文本型 PDF。扫描件和复杂公式暂不自动识别。</p><details><summary>没有 PDF？粘贴原文开始阅读</summary><label>英文原文<textarea name="text" rows="7" placeholder="粘贴内容按第 1 页保存；后续笔记仍可关联来源片段。"></textarea></label></details><button class="wide">导入并开始阅读</button></form></dialog>
+{% endblock %}
